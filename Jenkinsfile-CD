@@ -1,0 +1,97 @@
+pipeline {
+    agent {
+        label 'rootless-docker'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                echo 'Checking out Labreserve source code'
+                checkout scm
+            }
+        }
+
+        stage('Build Docker Images') {
+            steps {
+                script {
+                    def imageTag = sh(
+                        script: 'git rev-parse --short=7 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    echo "Building images for commit: ${imageTag}"
+
+                    sh """
+                        docker build \
+                            -t tharunhansitha/labreserve-backend:${imageTag} \
+                            -t tharunhansitha/labreserve-backend:latest \
+                            -f Dockerfile .
+
+                        docker build \
+                            -t tharunhansitha/labreserve-frontend:${imageTag} \
+                            -t tharunhansitha/labreserve-frontend:latest \
+                            -f client/Dockerfile ./client
+                    """
+                }
+            }
+        }
+
+        stage('Login to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_PASS'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        echo "$DOCKER_PASS" | docker login \
+                            --username "$DOCKER_USER" \
+                            --password-stdin
+                    '''
+                }
+            }
+        }
+
+        stage('Push Images to Docker Hub') {
+            steps {
+                script {
+                    def imageTag = sh(
+                        script: 'git rev-parse --short=7 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    sh """
+                        docker push tharunhansitha/labreserve-backend:${imageTag}
+                        docker push tharunhansitha/labreserve-backend:latest
+
+                        docker push tharunhansitha/labreserve-frontend:${imageTag}
+                        docker push tharunhansitha/labreserve-frontend:latest
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker logout || true'
+        }
+
+        success {
+            echo 'Labreserve Docker images successfully pushed to Docker Hub!'
+        }
+
+        failure {
+            echo 'CD pipeline failed. Check the Console Output.'
+        }
+    }
+}
