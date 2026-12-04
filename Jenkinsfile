@@ -1,5 +1,3 @@
-
-
 pipeline {
     agent any
 
@@ -87,26 +85,18 @@ pipeline {
 
                             trap 'docker logout >/dev/null 2>&1 || true' EXIT
 
-                            echo "Building backend image..."
-
                             docker build \
                                 -t "\$DOCKERHUB_USER/labreserve-backend:${imageTag}" \
                                 -t "\$DOCKERHUB_USER/labreserve-backend:latest" \
                                 -f Dockerfile .
-
-                            echo "Building frontend image..."
 
                             docker build \
                                 -t "\$DOCKERHUB_USER/labreserve-frontend:${imageTag}" \
                                 -t "\$DOCKERHUB_USER/labreserve-frontend:latest" \
                                 -f client/Dockerfile ./client
 
-                            echo "Pushing backend images..."
-
                             docker push "\$DOCKERHUB_USER/labreserve-backend:${imageTag}"
                             docker push "\$DOCKERHUB_USER/labreserve-backend:latest"
-
-                            echo "Pushing frontend images..."
 
                             docker push "\$DOCKERHUB_USER/labreserve-frontend:${imageTag}"
                             docker push "\$DOCKERHUB_USER/labreserve-frontend:latest"

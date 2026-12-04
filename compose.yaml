@@ -16,6 +16,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: tharunhansitha/labreserve-backend:latest
     restart: unless-stopped
     env_file:
       - ./server/.env
@@ -44,6 +45,7 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile
+    image: tharunhansitha/labreserve-frontend:latest
     restart: unless-stopped
     ports:
       - "3000:80"
