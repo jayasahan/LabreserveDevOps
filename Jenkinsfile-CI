@@ -1,0 +1,118 @@
+pipeline {
+    agent {
+        label 'rootless-docker'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                echo 'Checking out LabReserve source code'
+                checkout scm
+            }
+        }
+
+        stage('Check Environment') {
+            steps {
+                sh '''
+                    echo "Checking Docker..."
+                    docker --version
+
+                    echo "Checking Node.js 24 container..."
+                    docker run --rm node:24-bookworm node --version
+                '''
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -v "$WORKSPACE:/workspace" \
+                        -w /workspace \
+                        node:24-bookworm \
+                        bash -lc 'npm ci --prefix server && npm ci --prefix client'
+                '''
+            }
+        }
+
+        stage('Backend Syntax Check') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -v "$WORKSPACE:/workspace" \
+                        -w /workspace \
+                        node:24-bookworm \
+                        bash -lc "find server -type f -name '*.js' \
+                        -not -path 'server/node_modules/*' \
+                        -print0 | xargs -0 -n1 node --check"
+                '''
+            }
+        }
+
+        stage('Backend Tests') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -v "$WORKSPACE:/workspace" \
+                        -w /workspace \
+                        node:24-bookworm \
+                        bash -lc 'cd server && npm test'
+                '''
+            }
+        }
+
+        stage('Frontend Tests') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -v "$WORKSPACE:/workspace" \
+                        -w /workspace \
+                        node:24-bookworm \
+                        bash -lc 'cd client && npm test'
+                '''
+            }
+        }
+
+        stage('Frontend Production Build') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        --user "$(id -u):$(id -g)" \
+                        -e HOME=/tmp \
+                        -v "$WORKSPACE:/workspace" \
+                        -w /workspace \
+                        node:24-bookworm \
+                        bash -lc 'cd client && npm run build'
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'LabReserve CI pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'CI pipeline failed. Check the Console Output.'
+        }
+
+        always {
+            echo 'CI pipeline execution finished.'
+        }
+    }
+}
