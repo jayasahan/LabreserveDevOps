@@ -17,86 +17,39 @@ pipeline {
             }
         }
 
-        stage('Check Environment') {
-            steps {
-                sh '''
-                    echo "Checking Docker..."
-                    docker --version
-
-                    echo "Checking Node.js 24 container..."
-                    docker run --rm node:24-bookworm node --version
-                '''
-            }
-        }
-
-        stage('Install Dependencies') {
+        stage('CI Checks') {
             steps {
                 sh '''
                     docker run --rm \
-                        --user "$(id -u):$(id -g)" \
-                        -e HOME=/tmp \
-                        -v "$WORKSPACE:/workspace" \
-                        -w /workspace \
+                        -v "$WORKSPACE:/workspace:ro" \
+                        -w /tmp \
                         node:24-bookworm \
-                        bash -lc 'npm ci --prefix server && npm ci --prefix client'
-                '''
-            }
-        }
+                        bash -lc '
+                            cp -a /workspace /tmp/labreserve &&
+                            cd /tmp/labreserve &&
 
-        stage('Backend Syntax Check') {
-            steps {
-                sh '''
-                    docker run --rm \
-                        --user "$(id -u):$(id -g)" \
-                        -e HOME=/tmp \
-                        -v "$WORKSPACE:/workspace" \
-                        -w /workspace \
-                        node:24-bookworm \
-                        bash -lc "find server -type f -name '*.js' \
-                        -not -path 'server/node_modules/*' \
-                        -print0 | xargs -0 -n1 node --check"
-                '''
-            }
-        }
+                            echo "Installing dependencies..."
+                            npm ci --prefix server
+                            npm ci --prefix client
 
-        stage('Backend Tests') {
-            steps {
-                sh '''
-                    docker run --rm \
-                        --user "$(id -u):$(id -g)" \
-                        -e HOME=/tmp \
-                        -v "$WORKSPACE:/workspace" \
-                        -w /workspace \
-                        node:24-bookworm \
-                        bash -lc 'cd server && npm test'
-                '''
-            }
-        }
+                            echo "Checking backend syntax..."
+                            find server -type f -name "*.js" \
+                                -not -path "server/node_modules/*" \
+                                -print0 | xargs -0 -n1 node --check
 
-        stage('Frontend Tests') {
-            steps {
-                sh '''
-                    docker run --rm \
-                        --user "$(id -u):$(id -g)" \
-                        -e HOME=/tmp \
-                        -v "$WORKSPACE:/workspace" \
-                        -w /workspace \
-                        node:24-bookworm \
-                        bash -lc 'cd client && npm test'
-                '''
-            }
-        }
+                            echo "Running backend tests..."
+                            cd server
+                            npm test
 
-        stage('Frontend Production Build') {
-            steps {
-                sh '''
-                    docker run --rm \
-                        --user "$(id -u):$(id -g)" \
-                        -e HOME=/tmp \
-                        -v "$WORKSPACE:/workspace" \
-                        -w /workspace \
-                        node:24-bookworm \
-                        bash -lc 'cd client && npm run build'
+                            echo "Running frontend tests..."
+                            cd ../client
+                            npm test
+
+                            echo "Building frontend..."
+                            npm run build
+
+                            echo "All CI checks completed successfully!"
+                        '
                 '''
             }
         }
