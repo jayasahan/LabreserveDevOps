@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+dist
+**/dist
+*.log
+npm-debug.log*
+.vscode
+.idea
+Dockerfile.*
