@@ -12,7 +12,7 @@
 
     - name: Copy backend environment file
       copy:
-        src: ../server/.env
+        src: "{{ env_file }}"
         dest: /opt/labreserve/.env
         mode: '0600'
 

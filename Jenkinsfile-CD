@@ -16,9 +16,9 @@ pipeline {
                 checkout scm
             }
         }
-        
-    stage('Check Ansible') {
-           steps {
+
+        stage('Check Ansible') {
+            steps {
                 sh 'ansible --version'
             }
         }
@@ -85,6 +85,33 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy to Azure VM') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'azure-vm-ssh-key',
+                        keyFileVariable: 'SSH_KEY'
+                    ),
+                    file(
+                        credentialsId: 'labreserve-env',
+                        variable: 'ENV_FILE'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        export ANSIBLE_HOST_KEY_CHECKING=False
+
+                        ansible-playbook \
+                            -i ansible/inventory.ini \
+                            ansible/deploy.yml \
+                            --private-key "$SSH_KEY" \
+                            -e "env_file=$ENV_FILE"
+                    '''
+                }
+            }
+        }
     }
 
     post {
@@ -93,7 +120,7 @@ pipeline {
         }
 
         success {
-            echo 'Labreserve Docker images successfully pushed to Docker Hub!'
+            echo 'Labreserve CI/CD pipeline completed successfully!'
         }
 
         failure {
