@@ -16,6 +16,12 @@ pipeline {
                 checkout scm
             }
         }
+        
+    stage('Check Ansible') {
+           steps {
+                sh 'ansible --version'
+            }
+        }
 
         stage('Build Docker Images') {
             steps {
