@@ -1,0 +1,28 @@
+---
+- name: Deploy LabReserve Application
+  hosts: labreserve
+  become: yes
+
+  tasks:
+    - name: Create LabReserve deployment directory
+      file:
+        path: /opt/labreserve
+        state: directory
+        mode: '0755'
+
+    - name: Copy backend environment file
+      copy:
+        src: ../server/.env
+        dest: /opt/labreserve/.env
+        mode: '0600'
+
+    - name: Copy Docker Compose configuration
+      template:
+        src: templates/docker-compose.yml.j2
+        dest: /opt/labreserve/compose.yaml
+        mode: '0644'
+
+    - name: Pull Docker images and start LabReserve
+      community.docker.docker_compose_v2:
+        project_src: /opt/labreserve
+        state: present
